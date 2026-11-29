@@ -6,8 +6,12 @@ const ITEMS = [
   ['103', 'عتلة حديد مصمت', 'B-SD', '1', 'قطعة', 3, 8, 720],
   ['201', 'فدية 10 كيلو', 'S-10', '2', 'قطعة', 4, 12, 380],
   ['202', 'بورة تكسير', 'P-01', '2', 'قطعة', 2, 6, 950],
-  ['203', 'لقمة 32 مم', 'BIT-32', '2', 'قطعة', 20, 60, 210],
-  ['204', 'لقمة 38 مم', 'BIT-38', '2', 'قطعة', 20, 45, 260],
+  ['203', 'لقمة 32 مم', 'BIT-32', '2', 'قطعة', 20, 60, 210, '1'],
+  ['204', 'لقمة 38 مم', 'BIT-38', '2', 'قطعة', 20, 45, 260, '1'],
+  ['205', '30 لقم تخريم', 'BIT-30', '2', 'قطعة', 20, 50, 190, '1'],
+  ['206', 'فص كربيد 12 مم', 'INS-12', '2', 'قطعة', 30, 120, 45, '3'],
+  ['207', 'فص كربيد 14 مم', 'INS-14', '2', 'قطعة', 30, 90, 55, '3'],
+  ['208', 'بودرة تفجير (شيكارة)', 'PWD', '6', 'شيكارة', 10, 40, 650, '2'],
   ['301', 'خرطوم هواء 1 بوصة', 'H-1', '3', 'متر', 50, 200, 85],
   ['302', 'خرطوم مياه 3/4', 'H-34', '3', 'متر', 30, 120, 40],
   ['303', 'شاكوش 5 كيلو', 'HM-5', '3', 'قطعة', 4, 10, 320],
@@ -20,7 +24,7 @@ const ITEMS = [
   ['602', 'شحم', 'GRS', '6', 'كيلو', 10, 40, 120],
   ['701', 'وصلة خرطوم سريعة', 'ACC-QC', '7', 'قطعة', 10, 30, 95],
   ['702', 'جلبة نحاس', 'ACC-BR', '7', 'قطعة', 10, 25, 60],
-  ['703', 'واير صلب 6 مم', 'W-6', '7', 'متر', 100, 400, 35],
+  ['703', 'واير صلب 6 مم', 'W-6', '7', 'متر', 100, 400, 35, '2'],
   ['801', 'بستم جاك هامر', 'SP-PST', '8', 'قطعة', 2, 5, 3200],
   ['802', 'سلندر جاك هامر', 'SP-CYL', '8', 'قطعة', 1, 3, 5400],
   ['803', 'جوان طقم كامل', 'SP-GSK', '8', 'طقم', 3, 8, 480],
@@ -31,10 +35,11 @@ function rnd(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 23328
 function loadSample(store) {
   store.clearAll(false);
   const groups = {}; store.list('item_groups').forEach((g) => { groups[g.code] = g.id; });
+  const types = {}; store.list('item_types').forEach((g) => { types[g.code] = g.id; });
   const itemIds = [];
   const prices = {};
-  for (const [code, name, cat, g, unit, min, oq, op] of ITEMS) {
-    const id = store.saveMaster('items', { code, name, cat, group_id: groups[g], unit, min_qty: min, opening_qty: oq, opening_price: op });
+  for (const [code, name, cat, g, unit, min, oq, op, ty] of ITEMS) {
+    const id = store.saveMaster('items', { code, name, cat, group_id: groups[g], type_id: ty ? types[ty] : null, unit, min_qty: min, opening_qty: oq, opening_price: op });
     itemIds.push(id); prices[id] = op;
   }
   const clients = store.list('clients').map((c) => c.id);

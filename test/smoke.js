@@ -17,6 +17,7 @@ const I = require('../shared/i18n');
   assert.strictEqual(s.list('item_groups').length, 8);
   assert.deepStrictEqual(s.list('clients').map((c) => c.name), ['الجنوب', 'اخضر بغدادى', 'احمر حسن', 'اخضر سمير', 'حلايب', 'جندولا', 'المصنع']);
   assert.strictEqual(s.list('suppliers').length, 2);
+  assert.deepStrictEqual(s.list('item_types').map((x) => x.name), ['اللقم', 'البودرة والواير', 'فصوص']);
 
   // weighted average cost
   const g = s.list('item_groups')[0].id;
@@ -72,5 +73,10 @@ const I = require('../shared/i18n');
   assert.ok(n > 20);
   const s2 = new Store(); await s2.open(file);
   assert.strictEqual(s2.get('SELECT COUNT(*) n FROM docs').n, n);
+  const byType = R.buildReport(s, 'summary', {}, 'ar');
+  const subs = byType.rows.filter((r) => r.kind === 'subtotal').map((r) => r.label);
+  assert.ok(subs.includes('اجمالي اللقم') && subs.includes('اجمالي البودرة والواير') && subs.includes('اجمالي فصوص'), subs.join(','));
+  const onlyBits = R.buildReport(s, 'stock', { typeId: s.list('item_types')[0].id }, 'ar');
+  assert.ok(onlyBits.rows.filter((r) => r.kind === 'data').every((r) => r.c.type === 'اللقم'));
   console.log('smoke OK —', n, 'sample documents');
 })().catch((e) => { console.error(e); process.exit(1); });

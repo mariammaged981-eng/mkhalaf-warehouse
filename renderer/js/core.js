@@ -139,11 +139,12 @@ document.addEventListener('focusout', (e) => { if (e.target.classList && e.targe
 // ---------- master data cache ----------
 async function loadLists(force) {
   if (force || !App.cache.items) {
-    const [items, groups, clients, suppliers] = await Promise.all([
+    const [items, groups, clients, suppliers, types] = await Promise.all([
       call('master.list', { table: 'items' }), call('master.list', { table: 'item_groups' }),
       call('master.list', { table: 'clients' }), call('master.list', { table: 'suppliers' }),
+      call('master.list', { table: 'item_types' }),
     ]);
-    Object.assign(App.cache, { items, item_groups: groups, clients, suppliers });
+    Object.assign(App.cache, { items, item_groups: groups, clients, suppliers, item_types: types });
   }
   return App.cache;
 }

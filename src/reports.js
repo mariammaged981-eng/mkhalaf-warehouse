@@ -55,17 +55,26 @@ function subtitleRange(lang, from, to) {
   return '';
 }
 
-const groupKey = (it) => it.group_id || 0;
-function groupedItems(items, groupId) {
-  const list = items.filter((i) => !groupId || i.group_id == groupId);
+// Split items into sections: by type (النوع) or by group (المجموعة), with optional filters.
+function groupedItems(items, p, lang, defaultBy = 'group') {
+  const by = (p.groupBy || defaultBy) === 'type' ? 'type' : 'group';
+  const list = items.filter((i) => (!p.groupId || i.group_id == p.groupId) && (!p.typeId || i.type_id == p.typeId));
+  const code = (it) => Number(by === 'type' ? it.type_code : it.group_code) || 999;
+  list.sort((a, b) => code(a) - code(b) || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
   const groups = new Map();
-  list.sort((a, b) => (Number(a.group_code) || 999) - (Number(b.group_code) || 999) || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
   for (const it of list) {
-    const k = groupKey(it);
-    if (!groups.has(k)) groups.set(k, { name: it.group_name || '-', items: [] });
+    const k = (by === 'type' ? it.type_id : it.group_id) || 0;
+    const name = (by === 'type' ? it.type_name : it.group_name) || t(lang, by === 'type' ? 'noType' : 'noGroup');
+    if (!groups.has(k)) groups.set(k, { name, items: [] });
     groups.get(k).items.push(it);
   }
   return groups;
+}
+function filterTitle(store, p, lang) {
+  const parts = [];
+  if (p.groupId) parts.push((store.get("SELECT code||' - '||name AS n FROM item_groups WHERE id=?", [p.groupId]) || {}).n);
+  if (p.typeId) parts.push((store.get('SELECT name AS n FROM item_types WHERE id=?', [p.typeId]) || {}).n);
+  return parts.length ? ' — ' + parts.join(' / ') : '';
 }
 const sumKeys = (rows, keys) => { const o = {}; keys.forEach((k) => { o[k] = rows.reduce((s, r) => s + (Number(r.c[k]) || 0), 0); }); return o; };
 
@@ -160,7 +169,7 @@ const builders = {
     }
     const rows = []; const vkeys = ['oQ', 'oV', 'iQ', 'iV', 'xQ', 'xV', 'cQ', 'cV'];
     const all = [];
-    for (const [, g] of groupedItems(L.items, p.groupId)) {
+    for (const [, g] of groupedItems(L.items, p, lang, 'type')) {
       const data = [];
       for (const it of g.items) {
         const o = L.opening[it.id]; const c = L.closing[it.id]; const a = acc[it.id] || { inQ: 0, inV: 0, outQ: 0, outV: 0 };
@@ -179,7 +188,7 @@ const builders = {
       rows.push({ kind: 'subtotal', label: t(lang, 'groupTotal', g.name), c: sumKeys(data, vkeys) });
     }
     rows.push({ kind: 'total', label: t(lang, 'stockTotal'), c: sumKeys(all, vkeys) });
-    return { title: t(lang, 'rptSummary'), subtitle: subtitleRange(lang, p.from, p.to), columns: cols, rows, landscape: true, small: true };
+    return { title: t(lang, 'rptSummary') + filterTitle(store, p, lang), subtitle: subtitleRange(lang, p.from, p.to), columns: cols, rows, landscape: true, small: true };
   },
 
   // c) Stock count (جرد)
@@ -211,7 +220,7 @@ const builders = {
       { key: 'shortV', label: t(lang, 'shortageValue'), type: 'money' },
     ];
     const rows = []; let n = 0; let totalShortV = 0;
-    for (const [, g] of groupedItems(L.items, p.groupId)) {
+    for (const [, g] of groupedItems(L.items, p, lang)) {
       rows.push({ kind: 'section', label: g.name });
       for (const it of g.items) {
         const a = acc[it.id] || { purchase: 0, issue: 0, purchase_return: 0, issue_return: 0 };
@@ -228,8 +237,7 @@ const builders = {
       }
     }
     rows.push({ kind: 'total', label: t(lang, 'grandTotal'), c: { shortV: totalShortV } });
-    const gname = p.groupId ? (store.get('SELECT code||\' - \'||name AS n FROM item_groups WHERE id=?', [p.groupId]) || {}).n : t(lang, 'allGroups');
-    return { title: t(lang, 'rptCount') + ' — ' + gname, subtitle: subtitleRange(lang, p.from, p.to), columns, rows, landscape: true, countDate, hint: t(lang, 'physicalHint') };
+    return { title: t(lang, 'rptCount') + (filterTitle(store, p, lang) || ' — ' + t(lang, 'allGroups')), subtitle: subtitleRange(lang, p.from, p.to), columns, rows, landscape: true, countDate, hint: t(lang, 'physicalHint') };
   },
 
   // d) Item card
@@ -310,6 +318,7 @@ const builders = {
       { key: 'code', label: t(lang, 'itemCode'), type: 'text' },
       { key: 'item', label: t(lang, 'itemName'), type: 'text', wide: true },
       { key: 'cat', label: t(lang, 'cat'), type: 'text' },
+      { key: 'type', label: t(lang, 'type'), type: 'text' },
       { key: 'unit', label: t(lang, 'unit'), type: 'text' },
       { key: 'qty', label: t(lang, 'balance'), type: 'qty' },
       { key: 'uc', label: t(lang, 'avgCost'), type: 'money' },
@@ -318,17 +327,17 @@ const builders = {
       { key: 'status', label: t(lang, 'status'), type: 'text' },
     ];
     const rows = []; const all = [];
-    for (const [, g] of groupedItems(L.items, p.groupId)) {
+    for (const [, g] of groupedItems(L.items, p, lang)) {
       rows.push({ kind: 'section', label: g.name });
       const data = g.items.map((it) => {
         const c = L.closing[it.id]; const low = Number(it.min_qty) > 0 && c.qty < Number(it.min_qty);
-        return { kind: 'data', warn: low, c: { code: it.code, item: it.name, cat: it.cat, unit: it.unit, qty: c.qty, uc: c.unitCost, value: c.value, min: it.min_qty || null, status: low ? t(lang, 'low') : t(lang, 'ok') } };
+        return { kind: 'data', warn: low, c: { code: it.code, item: it.name, cat: it.cat, type: it.type_name, unit: it.unit, qty: c.qty, uc: c.unitCost, value: c.value, min: it.min_qty || null, status: low ? t(lang, 'low') : t(lang, 'ok') } };
       });
       rows.push(...data); all.push(...data);
       rows.push({ kind: 'subtotal', label: t(lang, 'groupTotal', g.name), c: sumKeys(data, ['value']) });
     }
     rows.push({ kind: 'total', label: t(lang, 'stockTotal'), c: sumKeys(all, ['value']) });
-    return { title: t(lang, 'rptStock'), subtitle: subtitleRange(lang, null, p.to || todayISO()), columns, rows };
+    return { title: t(lang, 'rptStock') + filterTitle(store, p, lang), subtitle: subtitleRange(lang, null, p.to || todayISO()), columns, rows };
   },
 
   // Low stock list

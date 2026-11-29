@@ -20,7 +20,7 @@
       addNew: '+ جديد', addNewNamed: 'إضافة "{0}" كجديد', errorTitle: 'خطأ',
       months: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
       // master data
-      item: 'الصنف', itemCode: 'الكود', itemName: 'اسم الصنف', cat: 'CAT', group: 'النوع / المجموعة',
+      item: 'الصنف', itemCode: 'الكود', itemName: 'اسم الصنف', cat: 'CAT', group: 'المجموعة', type: 'النوع', types: 'الأنواع', newType: 'نوع جديد', typeCode: 'رقم النوع', typeName: 'اسم النوع', noType: 'بدون نوع', noGroup: 'بدون مجموعة', groupBy: 'التجميع حسب', byType: 'حسب النوع', byGroup: 'حسب المجموعة', allTypes: 'كل الأنواع',
       unit: 'الوحدة', minQty: 'حد الطلب (أقل كمية)', groupCode: 'رقم المجموعة', groupName: 'اسم المجموعة',
       client: 'المحجر / العميل', supplier: 'المورد', newItem: 'صنف جديد', newClient: 'عميل جديد',
       newSupplier: 'مورد جديد', newGroup: 'مجموعة جديدة', inUse: 'لا يمكن الحذف لأنه مستخدم في حركات',
@@ -90,7 +90,7 @@
       printDate: 'Print date', period: 'Period', asOf: 'As of', page: 'Page',
       addNew: '+ New', addNewNamed: 'Add "{0}" as new', errorTitle: 'Error',
       months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-      item: 'Item', itemCode: 'Code', itemName: 'Item name', cat: 'CAT', group: 'Group / Type',
+      item: 'Item', itemCode: 'Code', itemName: 'Item name', cat: 'CAT', group: 'Group', type: 'Type', types: 'Types', newType: 'New type', typeCode: 'Type no.', typeName: 'Type name', noType: 'No type', noGroup: 'No group', groupBy: 'Subtotals by', byType: 'By type', byGroup: 'By group', allTypes: 'All types',
       unit: 'Unit', minQty: 'Minimum stock level', groupCode: 'Group no.', groupName: 'Group name',
       client: 'Site / Client', supplier: 'Supplier', newItem: 'New item', newClient: 'New client',
       newSupplier: 'New supplier', newGroup: 'New group', inUse: 'Cannot delete: it is used in transactions',

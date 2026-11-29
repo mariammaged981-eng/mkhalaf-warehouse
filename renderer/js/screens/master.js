@@ -6,15 +6,17 @@ function masterFields(table) {
       { key: 'name', label: t('itemName'), required: true },
       { key: 'cat', label: t('cat') },
       { key: 'group_id', label: t('group'), type: 'select', numeric: true, options: [{ value: '', label: '—' }, ...App.cache.item_groups.map((g) => ({ value: g.id, label: `${g.code} - ${g.name}` }))] },
+      { key: 'type_id', label: t('type'), type: 'select', numeric: true, options: [{ value: '', label: '—' }, ...App.cache.item_types.map((g) => ({ value: g.id, label: g.name }))] },
       { key: 'unit', label: t('unit') },
       { key: 'min_qty', label: t('minQty'), type: 'number' },
       { key: 'notes', label: t('notes'), full: true },
     ];
   }
   if (table === 'item_groups') return [{ key: 'code', label: t('groupCode') }, { key: 'name', label: t('groupName'), required: true }];
+  if (table === 'item_types') return [{ key: 'code', label: t('typeCode') }, { key: 'name', label: t('typeName'), required: true }];
   return [{ key: 'code', label: t('code') }, { key: 'name', label: t('name'), required: true }, { key: 'phone', label: t('phone') }, { key: 'notes', label: t('notes') }];
 }
-const MASTER_NEW = { items: 'newItem', item_groups: 'newGroup', clients: 'newClient', suppliers: 'newSupplier' };
+const MASTER_NEW = { items: 'newItem', item_groups: 'newGroup', item_types: 'newType', clients: 'newClient', suppliers: 'newSupplier' };
 
 // Opens the add/edit form. Returns the saved record (with id) or null.
 async function editMaster(table, rec) {
@@ -54,17 +56,17 @@ function masterScreen(table, titleKey, icon) {
         <input class="search" placeholder="${t('search')}" id="mq">
         <button class="btn btn-primary btn-big" id="madd">${ic('plus')}${t(MASTER_NEW[table])}</button></h1>
         <div class="tbl-wrap"><table class="grid"><thead><tr>
-        ${isItems ? `<th>${t('itemCode')}</th><th>${t('itemName')}</th><th>${t('cat')}</th><th>${t('group')}</th><th>${t('unit')}</th><th>${t('minQty')}</th><th>${t('balance')}</th>`
-    : table === 'item_groups' ? `<th>${t('groupCode')}</th><th>${t('groupName')}</th>` : `<th>${t('code')}</th><th>${t('name')}</th><th>${t('phone')}</th><th>${t('notes')}</th>`}
+        ${isItems ? `<th>${t('itemCode')}</th><th>${t('itemName')}</th><th>${t('cat')}</th><th>${t('group')}</th><th>${t('type')}</th><th>${t('unit')}</th><th>${t('minQty')}</th><th>${t('balance')}</th>`
+    : table === 'item_groups' ? `<th>${t('groupCode')}</th><th>${t('groupName')}</th>` : table === 'item_types' ? `<th>${t('typeCode')}</th><th>${t('typeName')}</th>` : `<th>${t('code')}</th><th>${t('name')}</th><th>${t('phone')}</th><th>${t('notes')}</th>`}
         <th></th></tr></thead><tbody id="mbody"></tbody></table></div>`;
       const bal = isItems ? await call('stock.balances') : {};
       const draw = () => {
         const q = $('#mq').value;
-        const rows = App.cache[table].filter((r) => matches(`${r.code} ${r.name} ${r.cat || ''} ${r.group_name || ''}`, q));
+        const rows = App.cache[table].filter((r) => matches(`${r.code} ${r.name} ${r.cat || ''} ${r.group_name || ''} ${r.type_name || ''}`, q));
         $('#mbody').innerHTML = rows.map((r) => `<tr data-id="${r.id}">
-          ${isItems ? `<td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.cat || '')}</td><td>${esc(r.group_name || '')}</td><td>${esc(r.unit || '')}</td><td class="n">${fmtQty(r.min_qty || '')}</td>
+          ${isItems ? `<td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.cat || '')}</td><td>${esc(r.group_name || '')}</td><td>${esc(r.type_name || '')}</td><td>${esc(r.unit || '')}</td><td class="n">${fmtQty(r.min_qty || '')}</td>
              <td class="n" style="${bal[r.id] && r.min_qty > 0 && bal[r.id].qty < r.min_qty ? 'color:var(--red);font-weight:700' : ''}">${fmtQty(bal[r.id] ? bal[r.id].qty : 0)}</td>`
-    : table === 'item_groups' ? `<td>${esc(r.code)}</td><td>${esc(r.name)}</td>` : `<td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.phone || '')}</td><td>${esc(r.notes || '')}</td>`}
+    : (table === 'item_groups' || table === 'item_types') ? `<td>${esc(r.code)}</td><td>${esc(r.name)}</td>` : `<td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.phone || '')}</td><td>${esc(r.notes || '')}</td>`}
           <td class="acts">${isItems ? `<button class="btn btn-light btn-sm" data-a="card">${ic('file')}${t('rptCard')}</button> ` : ''}<button class="btn btn-light btn-sm icon-only" data-a="edit" title="${t('edit')}">${ic('pencil')}</button> <button class="btn btn-light btn-sm icon-only del" data-a="del" title="${t('del')}">${ic('trash')}</button></td></tr>`).join('')
           || `<tr><td colspan="9" class="muted" style="text-align:center;padding:20px">${t('none')}</td></tr>`;
       };
@@ -92,5 +94,6 @@ function masterScreen(table, titleKey, icon) {
 }
 App.screens.items = masterScreen('items', 'items', 'package');
 App.screens.groups = masterScreen('item_groups', 'groups', 'folder');
+App.screens.types = masterScreen('item_types', 'types', 'tag');
 App.screens.clients = masterScreen('clients', 'clients', 'building');
 App.screens.suppliers = masterScreen('suppliers', 'suppliers', 'truck');

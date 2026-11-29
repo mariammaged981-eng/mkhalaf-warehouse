@@ -1,7 +1,7 @@
 /* Shell: navigation, language toggle, login */
 const NAV = [
   ['dashboard', 'home'], 'secWork', ['purchases', 'in'], ['issues', 'out'], ['transactions', 'list'], 'secData',
-  ['items', 'package'], ['groups', 'folder'], ['clients', 'building'], ['suppliers', 'truck'], ['opening', 'calculator', 'openingBalances'], 'secOther',
+  ['items', 'package'], ['groups', 'folder'], ['types', 'tag'], ['clients', 'building'], ['suppliers', 'truck'], ['opening', 'calculator', 'openingBalances'], 'secOther',
   ['reports', 'chart'], ['settings', 'settings'],
 ];
 

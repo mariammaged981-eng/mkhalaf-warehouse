@@ -1,11 +1,11 @@
 /* Reports: choose, filter, view, print, export Excel / PDF (Arabic or English) */
 const REPORTS = [
-  { key: 'summary', label: 'rptSummary', icon: 'chart', filters: ['period', 'group'] },
+  { key: 'summary', label: 'rptSummary', icon: 'chart', filters: ['period', 'groupBy', 'type', 'group'] },
   { key: 'client', label: 'rptClient', icon: 'building', filters: ['period', 'client', 'mode'] },
-  { key: 'count', label: 'rptCount', icon: 'clipboard', filters: ['period', 'group'] },
+  { key: 'count', label: 'rptCount', icon: 'clipboard', filters: ['period', 'group', 'type'] },
   { key: 'card', label: 'rptCard', icon: 'file', filters: ['item', 'period'] },
   { key: 'purchases', label: 'rptPurchases', icon: 'truck', filters: ['period', 'supplier'] },
-  { key: 'stock', label: 'rptStock', icon: 'package', filters: ['asof', 'group'] },
+  { key: 'stock', label: 'rptStock', icon: 'package', filters: ['asof', 'group', 'type'] },
   { key: 'low', label: 'rptLow', icon: 'alert', filters: [] },
 ];
 
@@ -33,6 +33,8 @@ App.screens.reports = {
           ${f.includes('period') ? periodFilterHtml(st.from, st.to) : ''}
           ${f.includes('asof') ? `<label><span>${t('asOf')}</span>${dateInput('asof', st.asof)}</label>` : ''}
           ${f.includes('group') ? `<label><span>${t('group')}</span><select id="rgroup"><option value="">${t('allGroups')}</option>${App.cache.item_groups.map((g) => `<option value="${g.id}">${esc(g.code + ' - ' + g.name)}</option>`).join('')}</select></label>` : ''}
+          ${f.includes('type') ? `<label><span>${t('type')}</span><select id="rtype"><option value="">${t('allTypes')}</option>${App.cache.item_types.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>` : ''}
+          ${f.includes('groupBy') ? `<label><span>${t('groupBy')}</span><select id="rgroupby"><option value="type">${t('byType')}</option><option value="group">${t('byGroup')}</option></select></label>` : ''}
           ${f.includes('client') ? `<label><span>${t('client')}</span><select id="rclient"><option value="">${t('allClients')}</option>${App.cache.clients.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>` : ''}
           ${f.includes('mode') ? `<label><span>${t('show')}</span><select id="rmode"><option value="detail">${App.lang === 'ar' ? 'تفصيلي (كل حركة)' : 'Detailed (every line)'}</option><option value="items">${App.lang === 'ar' ? 'مجمع بالصنف' : 'Totals per item'}</option></select></label>` : ''}
           ${f.includes('supplier') ? `<label><span>${t('supplier')}</span><select id="rsupplier"><option value="">${t('allSuppliers')}</option>${App.cache.suppliers.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>` : ''}
@@ -46,14 +48,14 @@ App.screens.reports = {
         </div>
         <div class="rpt-view" id="rview"></div>`;
       const sel = (id, v) => { const el = $(id); if (el && v !== undefined) el.value = v || ''; };
-      sel('#rgroup', st.groupId); sel('#rclient', st.clientId); sel('#rsupplier', st.supplierId); sel('#rmode', st.mode); sel('#rlang', st.lang);
+      sel('#rgroup', st.groupId); sel('#rtype', st.typeId); sel('#rgroupby', st.groupBy || 'type'); sel('#rclient', st.clientId); sel('#rsupplier', st.supplierId); sel('#rmode', st.mode); sel('#rlang', st.lang);
       if (f.includes('period')) bindPeriod(main, show);
       if (f.includes('item')) {
         itemCombo = new Combo($('#ritem'), { source: () => App.cache.items, code: (x) => x.code, name: (x) => x.name, sub: (x) => x.group_name, onSelect: (x) => { st.itemId = x.id; show(); } });
         if (st.itemId) itemCombo.set(App.cache.items.find((x) => x.id === st.itemId));
       }
       $$('.rpt-pick button', main).forEach((b) => { b.onclick = () => { st.report = b.dataset.r; rep = null; drawPage(); show(); }; });
-      ['#rgroup', '#rclient', '#rsupplier', '#rmode', '#rlang'].forEach((id) => { const el = $(id); if (el) el.onchange = show; });
+      ['#rgroup', '#rtype', '#rgroupby', '#rclient', '#rsupplier', '#rmode', '#rlang'].forEach((id) => { const el = $(id); if (el) el.onchange = show; });
       const asof = $('[name="asof"]'); if (asof) asof.onchange = show;
       $('#rshow').onclick = show;
       $('#rprint').onclick = async () => { if (await ensure()) call('print.html', { html: withLang(st.lang, () => reportPrintHtml(rep)), landscape: rep.landscape }); };
@@ -66,6 +68,8 @@ App.screens.reports = {
       if ($('[name="pf-from"]')) Object.assign(st, readPeriod(main));
       const a = $('[name="asof"]'); if (a) st.asof = readDate(a) || todayISO();
       if ($('#rgroup')) st.groupId = g('#rgroup');
+      if ($('#rtype')) st.typeId = g('#rtype');
+      if ($('#rgroupby')) st.groupBy = $('#rgroupby').value;
       if ($('#rclient')) st.clientId = g('#rclient');
       if ($('#rsupplier')) st.supplierId = g('#rsupplier');
       if ($('#rmode')) st.mode = $('#rmode').value;
@@ -76,7 +80,7 @@ App.screens.reports = {
     async function show() {
       readFilters();
       if (st.report === 'card' && !st.itemId) { $('#rview').innerHTML = `<p class="empty">${t('chooseItem')}</p>`; rep = null; return; }
-      const p = { from: st.from, to: st.to, groupId: st.groupId, clientId: st.clientId, supplierId: st.supplierId, mode: st.mode, itemId: st.itemId };
+      const p = { from: st.from, to: st.to, groupId: st.groupId, typeId: st.typeId, groupBy: st.report === 'summary' ? (st.groupBy || 'type') : undefined, clientId: st.clientId, supplierId: st.supplierId, mode: st.mode, itemId: st.itemId };
       if (st.report === 'stock') { p.to = st.asof; p.from = null; }
       rep = await call('report', { name: st.report, params: p, lang: st.lang });
       const view = $('#rview');

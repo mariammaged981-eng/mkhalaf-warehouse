@@ -24,7 +24,9 @@ fs.mkdirSync(OUT, { recursive: true });
   await shot('01-dashboard-empty');
   await page.click('#sampleBtn'); await page.waitForTimeout(2000);
   await shot('02-dashboard');
-  for (const s of ['items', 'opening', 'transactions', 'clients']) { await nav(s); await shot('03-' + s); }
+  for (const s of ['items', 'types', 'opening', 'transactions', 'clients']) { await nav(s); await shot('03-' + s); }
+  await nav('items'); await page.dblclick('#mbody tr:nth-child(6)'); await page.waitForSelector('.modal'); await shot('03-item-form');
+  await page.keyboard.press('Escape');
 
   // New outgoing document, keyboard only
   await nav('issues');

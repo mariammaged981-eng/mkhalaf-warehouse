@@ -6,6 +6,7 @@ const initSqlJs = require('sql.js');
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS item_groups (id INTEGER PRIMARY KEY, code TEXT, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS item_types (id INTEGER PRIMARY KEY, code TEXT, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY, code TEXT, name TEXT NOT NULL, cat TEXT, group_id INTEGER,
   unit TEXT, min_qty REAL DEFAULT 0, opening_qty REAL DEFAULT 0, opening_price REAL DEFAULT 0, notes TEXT);
@@ -28,6 +29,7 @@ const DEFAULT_GROUPS = [
   ['1', 'عتل'], ['2', 'فديه + عتل + بورة'], ['3', 'خرطوم + شاكوش'], ['4', 'حجارة'],
   ['5', 'فلاتر'], ['6', 'اخرى'], ['7', 'اكسسوار'], ['8', 'معدات قطع غيار'],
 ];
+const DEFAULT_TYPES = [['1', 'اللقم'], ['2', 'البودرة والواير'], ['3', 'فصوص']];
 const DEFAULT_CLIENTS = ['الجنوب', 'اخضر بغدادى', 'احمر حسن', 'اخضر سمير', 'حلايب', 'جندولا', 'المصنع'];
 const DEFAULT_SUPPLIERS = ['عادل فاروق', 'صابر وايهاب'];
 const DEFAULT_SETTINGS = {
@@ -59,10 +61,19 @@ class Store {
       this.run("INSERT INTO settings(key,value) VALUES('initialized','1')");
       this.save();
     }
+    // v1.2: item types (النوع) — separate from groups
+    const cols = this.all('PRAGMA table_info(items)').map((c) => c.name);
+    if (!cols.includes('type_id')) this.db.exec('ALTER TABLE items ADD COLUMN type_id INTEGER');
+    if (!this.get("SELECT value FROM settings WHERE key='types_seeded'")) {
+      if (!this.get('SELECT 1 FROM item_types LIMIT 1')) DEFAULT_TYPES.forEach(([c, n]) => this.run('INSERT INTO item_types(code,name) VALUES(?,?)', [c, n]));
+      this.run("INSERT INTO settings(key,value) VALUES('types_seeded','1')");
+      this.save();
+    }
   }
 
   seedLists() {
     DEFAULT_GROUPS.forEach(([c, n]) => this.run('INSERT INTO item_groups(code,name) VALUES(?,?)', [c, n]));
+    DEFAULT_TYPES.forEach(([c, n]) => this.run('INSERT INTO item_types(code,name) VALUES(?,?)', [c, n]));
     DEFAULT_CLIENTS.forEach((n, i) => this.run('INSERT INTO clients(code,name) VALUES(?,?)', [String(i + 1), n]));
     DEFAULT_SUPPLIERS.forEach((n, i) => this.run('INSERT INTO suppliers(code,name) VALUES(?,?)', [String(i + 1), n]));
   }
@@ -117,15 +128,16 @@ class Store {
   // ---------- master data ----------
   list(table) {
     if (table === 'items') {
-      return this.all(`SELECT i.*, g.name AS group_name, g.code AS group_code FROM items i
-        LEFT JOIN item_groups g ON g.id=i.group_id ORDER BY CAST(i.code AS INTEGER), i.code, i.name`);
+      return this.all(`SELECT i.*, g.name AS group_name, g.code AS group_code, ty.name AS type_name, ty.code AS type_code FROM items i
+        LEFT JOIN item_groups g ON g.id=i.group_id LEFT JOIN item_types ty ON ty.id=i.type_id ORDER BY CAST(i.code AS INTEGER), i.code, i.name`);
     }
     return this.all(`SELECT * FROM ${table} ORDER BY CAST(code AS INTEGER), code, name`);
   }
   saveMaster(table, rec) {
     const cols = {
-      items: ['code', 'name', 'cat', 'group_id', 'unit', 'min_qty', 'opening_qty', 'opening_price', 'notes'],
+      items: ['code', 'name', 'cat', 'group_id', 'type_id', 'unit', 'min_qty', 'opening_qty', 'opening_price', 'notes'],
       item_groups: ['code', 'name'],
+      item_types: ['code', 'name'],
       clients: ['code', 'name', 'phone', 'notes'],
       suppliers: ['code', 'name', 'phone', 'notes'],
     }[table];
@@ -154,6 +166,7 @@ class Store {
     let used = false;
     if (table === 'items') used = !!this.get('SELECT 1 FROM doc_lines WHERE item_id=? LIMIT 1', [id]);
     if (table === 'item_groups') used = !!this.get('SELECT 1 FROM items WHERE group_id=? LIMIT 1', [id]);
+    if (table === 'item_types') used = !!this.get('SELECT 1 FROM items WHERE type_id=? LIMIT 1', [id]);
     if (table === 'clients') used = !!this.get("SELECT 1 FROM docs WHERE party_id=? AND type IN ('issue','issue_return') LIMIT 1", [id]);
     if (table === 'suppliers') used = !!this.get("SELECT 1 FROM docs WHERE party_id=? AND type IN ('purchase','purchase_return') LIMIT 1", [id]);
     if (used) throw new Error('inUse');
@@ -271,7 +284,7 @@ class Store {
     this.tx(() => {
       ['doc_lines', 'docs', 'physical_counts', 'items'].forEach((t) => this.run(`DELETE FROM ${t}`));
       if (!keepLists) {
-        ['item_groups', 'clients', 'suppliers'].forEach((t) => this.run(`DELETE FROM ${t}`));
+        ['item_groups', 'item_types', 'clients', 'suppliers'].forEach((t) => this.run(`DELETE FROM ${t}`));
         this.seedLists();
       }
     });

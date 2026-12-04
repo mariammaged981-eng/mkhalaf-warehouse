@@ -8,10 +8,12 @@ const { Store } = require('./src/db');
 const R = require('./src/reports');
 const { exportReport } = require('./src/excel');
 const { loadSample } = require('./src/sample');
+const { Updater } = require('./src/updater');
 const { fmtDate, todayISO } = require('./shared/i18n');
 
 const store = new Store();
 let win;
+let updater;
 let dataDir; let dbFile; let backupDir;
 
 function stamp() {
@@ -77,7 +79,7 @@ const api = {
     return { ...rest, has_password: !!password_hash, db_file: dbFile, backup_dir: backupDir };
   },
   'settings.set': (obj) => {
-    const allowed = ['app_name_ar', 'app_name_en', 'lang', 'cost_method'];
+    const allowed = ['app_name_ar', 'app_name_en', 'lang', 'cost_method', 'auto_update'];
     const o = {}; allowed.forEach((k) => { if (obj[k] !== undefined) o[k] = obj[k]; });
     store.setSettings(o); updateTitle(); return true;
   },
@@ -156,6 +158,9 @@ const api = {
   'data.sample': () => { autoBackup(); loadSample(store); return true; },
   'data.clear': () => { autoBackup(); store.clearAll(false); return true; },
   'open.folder': (which) => shell.openPath(which === 'backups' ? (fs.mkdirSync(backupDir, { recursive: true }), backupDir) : dataDir),
+  'update.state': () => updater.state,
+  'update.check': () => updater.check(true),
+  'update.install': () => { if (updater.install(true)) setTimeout(() => app.quit(), 300); return true; },
   'app.info': () => ({ version: app.getVersion(), today: todayISO(), todayFmt: fmtDate(todayISO()) }),
 };
 
@@ -181,8 +186,18 @@ else {
     dbFile = path.join(dataDir, 'warehouse.db');
     backupDir = path.join(dataDir, 'backups');
     await store.open(dbFile);
+    updater = new Updater({
+      send: (st) => { if (win && !win.isDestroyed()) win.webContents.send('update-status', st); },
+      isEnabled: () => store.settings().auto_update !== '0',
+    });
     createWindow();
+    updater.start();
   });
-  app.on('before-quit', () => { try { store.save(); } catch (e) { /* ignore */ } autoBackup(); });
+  app.on('before-quit', () => {
+    try { store.save(); } catch (e) { /* ignore */ }
+    autoBackup();
+    // A downloaded update is installed when the app is closed (without reopening it).
+    if (updater && updater.ready && !updater.installing) { try { updater.install(false); } catch (e) { console.error('update install failed', e); } }
+  });
   app.on('window-all-closed', () => app.quit());
 }

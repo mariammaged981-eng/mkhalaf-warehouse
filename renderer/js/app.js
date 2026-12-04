@@ -59,6 +59,41 @@ document.addEventListener('keydown', (e) => {
   if (scr && scr.onKey && !$('.modal-back')) scr.onKey(e);
 });
 
+// ---------- automatic updates ----------
+function updateText(st) {
+  if (!st) return '';
+  switch (st.status) {
+    case 'checking': return t('upChecking');
+    case 'latest': return t('upLatest');
+    case 'downloading': return t('upDownloading', st.version, st.percent || 0);
+    case 'ready': return t('upReady', st.version);
+    case 'error': return t('upError');
+    case 'unsupported': return t('up_' + st.reason);
+    default: return '';
+  }
+}
+function renderUpdate(st) {
+  App.update = st;
+  const bar = $('#updateBar');
+  if (st.status === 'ready') {
+    bar.innerHTML = `${ic('restore')}<div><b>${esc(t('upReady', st.version))}</b><small>${esc(t('upLater'))}</small></div>
+      <button class="btn btn-primary btn-sm" id="upGo">${t('upRestart')}</button><button class="btn btn-sm up-x" id="upX" title="${t('close')}">${ic('x')}</button>`;
+    bar.classList.remove('hidden');
+    $('#upGo').onclick = async () => {
+      const cur = App.screens[App.current];
+      if (cur && cur.canLeave && !(await cur.canLeave())) return;
+      if (cur) cur.dirty = false;
+      call('update.install');
+    };
+    $('#upX').onclick = () => bar.classList.add('hidden');
+  } else if (st.status === 'downloading') {
+    bar.innerHTML = `${ic('in')}<div><small>${esc(updateText(st))}</small><div class="up-prog"><i style="width:${st.percent || 0}%"></i></div></div>`;
+    bar.classList.remove('hidden');
+  } else bar.classList.add('hidden');
+  const el = $('#upStatus');
+  if (el) el.textContent = updateText(st);
+}
+
 (async function init() {
   await refreshShell();
   $('#langBtn').onclick = async () => {
@@ -73,6 +108,8 @@ document.addEventListener('keydown', (e) => {
     go(cur || 'dashboard');
   };
   $('#logoutBtn').onclick = () => showLogin();
+  window.api.onUpdate(renderUpdate);
+  call('update.state', null, { silent: true }).then(renderUpdate).catch(() => {});
   if (App.settings.has_password) showLogin();
   else { $('#app').classList.remove('hidden'); go('dashboard'); }
 })();

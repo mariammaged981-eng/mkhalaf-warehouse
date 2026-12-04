@@ -2,6 +2,7 @@ App.screens.settings = {
   icon: 'settings',
   async render(main) {
     const s = await call('settings.get');
+    const info = await call('app.info');
     App.settings = s;
     main.innerHTML = `<h1>${ic('settings')}${t('settings')}</h1>
     <div class="settings-grid">
@@ -32,11 +33,20 @@ App.screens.settings = {
         <button class="btn btn-primary" id="spwset">${t('setPassword')}</button>
         ${s.has_password ? `<button class="btn btn-light" id="spwx">${t('removePassword')}</button>` : ''}</div>
       </div>
+      <div class="card"><h2>${ic('restore')}${t('updates')}</h2>
+        <p>${t('appVersion')}: <b dir="ltr">${esc(info.version)}</b></p>
+        <label class="check"><input type="checkbox" id="sauto" ${s.auto_update === '0' ? '' : 'checked'}> ${t('autoUpdate')}</label>
+        <div class="btn-row" style="margin-top:12px"><button class="btn btn-light" id="supd">${ic('search')}${t('checkUpdates')}</button>
+        <span class="muted" id="upStatus">${esc(updateText(App.update))}</span></div>
+        <p class="hint">${t('upHint')}</p>
+      </div>
       <div class="card"><h2>${ic('flask')}${t('dataSection')}</h2>
         <div class="btn-row"><button class="btn btn-light" id="ssample">${t('loadSample')}</button>
         <button class="btn btn-danger" id="sclear">${t('clearData')}</button></div>
       </div>
     </div>`;
+    $('#sauto').onchange = () => call('settings.set', { auto_update: $('#sauto').checked ? '1' : '0' });
+    $('#supd').onclick = async () => { $('#upStatus').textContent = t('upChecking'); renderUpdate(await call('update.check')); };
     $('#scost').value = s.cost_method || 'avg';
     $('#ssave').onclick = async () => {
       await call('settings.set', { app_name_ar: $('#san').value.trim() || 'مخزن م. خلف', app_name_en: $('#sen').value.trim() || 'M. Khalaf Warehouse', cost_method: $('#scost').value });

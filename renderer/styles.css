@@ -249,3 +249,15 @@ table.lines .li-del:hover { color: var(--red); background: var(--red-soft); }
 .cols2 table.grid td { white-space: nowrap; }
 .btn.icon-only { width: 34px; padding: 0; }
 .btn.icon-only.del:hover { color: var(--red); background: var(--red-soft); border-color: #f5c2c2; }
+
+/* update banner */
+.update-bar { position: fixed; bottom: 20px; inset-inline-end: 24px; z-index: 950; display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-lg); max-width: 460px; animation: pop .2s ease-out; }
+.update-bar > svg.ic { width: 36px; height: 36px; padding: 8px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); }
+.update-bar b { display: block; font-size: 15px; }
+.update-bar small { display: block; color: var(--muted); font-size: 12.5px; }
+.update-bar .up-x { min-height: 30px; width: 30px; padding: 0; background: transparent; color: var(--faint); }
+.up-prog { height: 6px; width: 220px; background: #e9edf3; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.up-prog i { display: block; height: 100%; background: var(--primary); border-radius: 6px; transition: width .3s; }
+label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+label.check input { min-height: 0; width: 20px; height: 20px; accent-color: var(--primary); }
